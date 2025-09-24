@@ -5,19 +5,19 @@ use std::fmt;
 /// FIX 4.4 Message Types
 #[derive(Debug, Clone, PartialEq)]
 pub enum MessageType {
-    Heartbeat,           // 0
-    TestRequest,         // 1
-    ResendRequest,       // 2
-    Reject,              // 3
-    SequenceReset,       // 4
-    Logout,              // 5
-    Logon,               // A
-    NewOrderSingle,      // D
-    OrderCancelRequest,  // F
-    OrderCancelReplace,  // G
-    ExecutionReport,     // 8
-    MarketDataRequest,   // V
-    MarketDataSnapshot,  // W
+    Heartbeat,                    // 0
+    TestRequest,                  // 1
+    ResendRequest,                // 2
+    Reject,                       // 3
+    SequenceReset,                // 4
+    Logout,                       // 5
+    Logon,                        // A
+    NewOrderSingle,               // D
+    OrderCancelRequest,           // F
+    OrderCancelReplace,           // G
+    ExecutionReport,              // 8
+    MarketDataRequest,            // V
+    MarketDataSnapshot,           // W
     MarketDataIncrementalRefresh, // X
     Unknown(String),
 }
@@ -129,33 +129,39 @@ impl FixMessage {
 
     /// Serialize FIX message to wire format
     pub fn to_wire_format(&self) -> String {
-        let mut pairs: Vec<String> = self.fields.iter()
+        let mut pairs: Vec<String> = self
+            .fields
+            .iter()
             .map(|(tag, value)| format!("{}={}", tag, value))
             .collect();
-        
+
         // Sort by tag number for consistent ordering
         pairs.sort_by_key(|pair| {
-            pair.split('=').next().unwrap_or("0").parse::<u32>().unwrap_or(0)
+            pair.split('=')
+                .next()
+                .unwrap_or("0")
+                .parse::<u32>()
+                .unwrap_or(0)
         });
 
         let body = pairs.join("\x01"); // SOH delimiter
         let checksum = Self::calculate_checksum(&body);
-        
+
         format!("{}\x01{}={}\x01", body, "10", checksum)
     }
 
     /// Parse FIX message from wire format
     pub fn from_wire_format(data: &str) -> Result<Self, FixError> {
         let mut fields = HashMap::new();
-        
+
         // Split by SOH delimiter
         let parts: Vec<&str> = data.split('\x01').collect();
-        
+
         for part in parts {
             if part.is_empty() {
                 continue;
             }
-            
+
             if let Some((tag, value)) = part.split_once('=') {
                 fields.insert(tag.to_string(), value.to_string());
             } else {
@@ -165,11 +171,12 @@ impl FixMessage {
 
         // Verify checksum
         if let Some(checksum_field) = fields.get("10") {
-            let body = data.split('\x01')
+            let body = data
+                .split('\x01')
                 .filter(|part| !part.is_empty() && !part.starts_with("10="))
                 .collect::<Vec<&str>>()
                 .join("\x01");
-            
+
             let calculated_checksum = Self::calculate_checksum(&body);
             if calculated_checksum != *checksum_field {
                 return Err(FixError::ChecksumMismatch);
@@ -197,16 +204,16 @@ impl Default for FixMessage {
 pub enum FixError {
     #[error("Invalid FIX format: {0}")]
     InvalidFormat(String),
-    
+
     #[error("Checksum mismatch")]
     ChecksumMismatch,
-    
+
     #[error("Missing required field: {0}")]
     MissingField(String),
-    
+
     #[error("Invalid field value: {0}")]
     InvalidFieldValue(String),
-    
+
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
 }
@@ -214,8 +221,8 @@ pub enum FixError {
 /// Order side enumeration
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum OrderSide {
-    Buy,   // 1
-    Sell,  // 2
+    Buy,  // 1
+    Sell, // 2
 }
 
 impl OrderSide {
@@ -230,7 +237,10 @@ impl OrderSide {
         match value {
             "1" => Ok(OrderSide::Buy),
             "2" => Ok(OrderSide::Sell),
-            _ => Err(FixError::InvalidFieldValue(format!("Invalid order side: {}", value))),
+            _ => Err(FixError::InvalidFieldValue(format!(
+                "Invalid order side: {}",
+                value
+            ))),
         }
     }
 }
@@ -238,10 +248,10 @@ impl OrderSide {
 /// Order type enumeration
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum OrderType {
-    Market,     // 1
-    Limit,      // 2
-    Stop,       // 3
-    StopLimit,  // 4
+    Market,    // 1
+    Limit,     // 2
+    Stop,      // 3
+    StopLimit, // 4
 }
 
 impl OrderType {
@@ -260,7 +270,10 @@ impl OrderType {
             "2" => Ok(OrderType::Limit),
             "3" => Ok(OrderType::Stop),
             "4" => Ok(OrderType::StopLimit),
-            _ => Err(FixError::InvalidFieldValue(format!("Invalid order type: {}", value))),
+            _ => Err(FixError::InvalidFieldValue(format!(
+                "Invalid order type: {}",
+                value
+            ))),
         }
     }
 }
@@ -268,10 +281,10 @@ impl OrderType {
 /// Time in force enumeration
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TimeInForce {
-    Day,           // 0
-    GoodTillCancel, // 1
+    Day,               // 0
+    GoodTillCancel,    // 1
     ImmediateOrCancel, // 3
-    FillOrKill,    // 4
+    FillOrKill,        // 4
 }
 
 impl TimeInForce {
@@ -290,7 +303,10 @@ impl TimeInForce {
             "1" => Ok(TimeInForce::GoodTillCancel),
             "3" => Ok(TimeInForce::ImmediateOrCancel),
             "4" => Ok(TimeInForce::FillOrKill),
-            _ => Err(FixError::InvalidFieldValue(format!("Invalid time in force: {}", value))),
+            _ => Err(FixError::InvalidFieldValue(format!(
+                "Invalid time in force: {}",
+                value
+            ))),
         }
     }
 }
@@ -298,21 +314,21 @@ impl TimeInForce {
 /// Order status enumeration
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum OrderStatus {
-    New,              // 0
-    PartiallyFilled,  // 1
-    Filled,           // 2
-    DoneForDay,       // 3
-    Canceled,         // 4
-    Replaced,         // 5
-    PendingCancel,    // 6
-    Stopped,          // 7
-    Rejected,         // 8
-    Suspended,        // 9
-    PendingNew,       // A
-    Calculated,       // B
-    Expired,          // C
+    New,                // 0
+    PartiallyFilled,    // 1
+    Filled,             // 2
+    DoneForDay,         // 3
+    Canceled,           // 4
+    Replaced,           // 5
+    PendingCancel,      // 6
+    Stopped,            // 7
+    Rejected,           // 8
+    Suspended,          // 9
+    PendingNew,         // A
+    Calculated,         // B
+    Expired,            // C
     AcceptedForBidding, // D
-    PendingReplace,   // E
+    PendingReplace,     // E
 }
 
 impl OrderStatus {
@@ -333,7 +349,10 @@ impl OrderStatus {
             "C" => Ok(OrderStatus::Expired),
             "D" => Ok(OrderStatus::AcceptedForBidding),
             "E" => Ok(OrderStatus::PendingReplace),
-            _ => Err(FixError::InvalidFieldValue(format!("Invalid order status: {}", value))),
+            _ => Err(FixError::InvalidFieldValue(format!(
+                "Invalid order status: {}",
+                value
+            ))),
         }
     }
 }

@@ -1,17 +1,43 @@
 # Deribit FIX 4.4 Trading Client
 
-A comprehensive Rust library for connecting to Deribit's FIX 4.4 interface for cryptocurrency trading and market data.
+A comprehensive, production-ready Rust library for connecting to Deribit's FIX 4.4 interface for cryptocurrency trading and market data. Features advanced logging, monitoring, comprehensive testing, and enterprise-grade reliability.
 
-## Features
+## 🚀 Features
 
 - **FIX 4.4 Protocol Support**: Full implementation of FIX 4.4 message parsing and serialization
 - **Deribit Integration**: Specialized client for Deribit's FIX endpoints
-- **Trading Operations**: Place, modify, and cancel orders
+- **Trading Operations**: Place, modify, and cancel orders with comprehensive error handling
 - **Market Data**: Real-time market data subscription and order book snapshots
 - **Async/Await Support**: Built on Tokio for high-performance async operations
 - **TLS Security**: Secure connections using RustLS
-- **Comprehensive Error Handling**: Detailed error types and handling
-- **Logging**: Built-in tracing support for debugging and monitoring
+- **Advanced Logging**: Structured logging with OpenTelemetry, Jaeger tracing, and metrics
+- **Comprehensive Testing**: Unit tests, integration tests, property-based tests, and benchmarks
+- **Production Ready**: Performance optimizations, monitoring, and observability
+- **Developer Experience**: Makefile, CLI tools, examples, and extensive documentation
+
+## 📊 Production Features
+
+### Advanced Logging & Monitoring
+- **Structured Logging**: JSON and pretty-print formats with configurable levels
+- **Distributed Tracing**: OpenTelemetry integration with Jaeger support
+- **Metrics Collection**: Prometheus-compatible metrics for monitoring
+- **Performance Monitoring**: Built-in execution time measurement
+- **File Logging**: Rotating log files with configurable retention
+- **Health Checks**: System health monitoring and diagnostics
+
+### Testing & Quality Assurance
+- **Comprehensive Test Suite**: Unit, integration, and property-based tests
+- **Performance Benchmarks**: Detailed performance analysis and optimization
+- **Code Quality**: Clippy linting, formatting, and security audits
+- **Mock Testing**: Isolated testing with mock implementations
+- **CI/CD Ready**: Automated testing and deployment pipelines
+
+### Developer Experience
+- **Makefile**: Comprehensive build system with 30+ targets
+- **CLI Tools**: Command-line interface for testing and operations
+- **Examples**: Multiple usage examples and trading bot implementations
+- **Documentation**: Comprehensive API documentation and guides
+- **Configuration**: Flexible configuration management
 
 ## Deribit FIX Endpoints
 
@@ -278,58 +304,664 @@ match client.place_order(order_req).await {
 }
 ```
 
-## Logging
+## 🔍 Advanced Logging & Monitoring
 
-The library uses the `tracing` crate for logging. Initialize logging with:
+### Structured Logging
+
+The library provides enterprise-grade logging with multiple output formats and destinations:
 
 ```rust
-use deribit_fix_trading::init_logging_with_level;
+use deribit_fix_trading::{LoggerConfig, init_advanced_logging};
 
-// Initialize with specific level
-init_logging_with_level("debug")?;
+// Configure advanced logging
+let config = LoggerConfig {
+    level: tracing::Level::INFO,
+    json_format: true,
+    file_logging: true,
+    console_logging: true,
+    jaeger_enabled: true,
+    jaeger_endpoint: Some("http://localhost:14268".to_string()),
+    log_file_path: Some("logs/trading.log".to_string()),
+    service_name: "deribit-trading".to_string(),
+    service_version: "0.2.0".to_string(),
+};
 
-// Or use environment variable RUST_LOG
-init_logging()?;
+// Initialize with configuration
+let _guard = init_advanced_logging(config)?;
 ```
 
-## Testing
-
-Run the test suite:
+### Environment-Based Configuration
 
 ```bash
-cargo test
+# Set logging configuration via environment variables
+export RUST_LOG=info
+export LOG_JSON_FORMAT=true
+export LOG_FILE_ENABLED=true
+export LOG_CONSOLE_ENABLED=true
+export JAEGER_ENABLED=true
+export JAEGER_ENDPOINT=http://localhost:14268
+export LOG_FILE_PATH=logs/trading.log
+export SERVICE_NAME=deribit-trading
+
+# Initialize from environment
+let _guard = init_logging_from_env()?;
 ```
 
-Run with logging:
+### Structured Logging Macros
 
+Use structured logging macros for consistent, searchable logs:
+
+```rust
+use deribit_fix_trading::{log_order_placed, log_order_cancelled, log_market_data_update};
+
+// Log order placement
+log_order_placed!(
+    "12345",
+    "BTC-PERPETUAL", 
+    OrderSide::Buy,
+    1.0,
+    Some(50000.0)
+);
+
+// Log order cancellation
+log_order_cancelled!(
+    "12345",
+    "BTC-PERPETUAL",
+    "User requested"
+);
+
+// Log market data updates
+log_market_data_update!(
+    "BTC-PERPETUAL",
+    Some(50000.0),
+    Some(50001.0),
+    Some(1.5)
+);
+```
+
+### Performance Monitoring
+
+Built-in performance monitoring for critical operations:
+
+```rust
+use deribit_fix_trading::performance;
+
+// Measure execution time
+let result = performance::measure_execution_time("place_order", || {
+    // Your trading logic here
+    place_order()
+});
+
+// Measure async execution time
+let result = performance::measure_async_execution_time("connect_trading", || async {
+    client.connect_trading().await
+}).await;
+
+// Log memory usage (Linux only)
+performance::log_memory_usage();
+```
+
+### Metrics Collection
+
+Prometheus-compatible metrics for monitoring:
+
+```rust
+use deribit_fix_trading::metrics;
+
+// Initialize metrics
+metrics::init_metrics();
+
+// Record trading metrics
+metrics::record_order_placed("BTC-PERPETUAL", "buy");
+metrics::record_error("connection_failed");
+metrics::record_connection(true);
+metrics::record_latency("place_order", 150.0);
+```
+
+### Distributed Tracing
+
+OpenTelemetry integration for distributed tracing:
+
+```rust
+use tracing::{instrument, span, Level};
+
+#[instrument(skip(self), fields(order_id = %order_id))]
+async fn place_order(&mut self, order_id: &str) -> Result<OrderResponse> {
+    let span = span!(Level::INFO, "place_order", 
+        order_id = %order_id,
+        symbol = "BTC-PERPETUAL"
+    );
+    let _enter = span.enter();
+    
+    // Trading logic here
+    Ok(order_response)
+}
+```
+
+## 🧪 Testing & Quality Assurance
+
+### Comprehensive Test Suite
+
+The project includes extensive testing at multiple levels:
+
+#### Unit Tests
 ```bash
-RUST_LOG=debug cargo test
+# Run unit tests
+make test-unit
+
+# Run with detailed output
+cargo test --lib -- --nocapture
 ```
 
-## Building
-
-Build the project:
-
+#### Integration Tests
 ```bash
-cargo build
+# Run integration tests
+make test-integration
+
+# Run specific integration test
+cargo test --test trading_integration_tests
 ```
 
-Build with optimizations:
-
+#### Property-Based Tests
 ```bash
-cargo build --release
+# Run property-based tests (using proptest)
+cargo test --features proptest
 ```
 
-## Dependencies
+#### Performance Benchmarks
+```bash
+# Run all benchmarks
+make bench
 
-- **tokio**: Async runtime
-- **rustls**: TLS implementation
-- **serde**: Serialization
-- **chrono**: Date/time handling
-- **uuid**: Unique ID generation
-- **tracing**: Logging
+# Run specific benchmark
+cargo bench --bench fix_message_bench
+```
+
+### Test Categories
+
+#### FIX Message Tests (`tests/fix_message_tests.rs`)
+- Message serialization/deserialization
+- Checksum validation
+- Field parsing and validation
+- Error handling
+- Performance tests
+- Property-based tests
+
+#### Trading Integration Tests (`tests/trading_integration_tests.rs`)
+- Order placement, modification, cancellation
+- Mock-based testing
+- Error scenarios
+- Configuration validation
+- Utility function tests
+
+#### Benchmark Tests (`benches/fix_message_bench.rs`)
+- Message serialization performance
+- Parsing performance
+- Order request creation
+- Market data operations
+- Utility functions
+
+### Code Quality
+
+#### Linting
+```bash
+# Run clippy
+make clippy
+
+# Run pedantic clippy
+make clippy-pedantic
+```
+
+#### Formatting
+```bash
+# Format code
+make fmt
+
+# Check formatting
+make fmt-check
+```
+
+#### Security Audits
+```bash
+# Audit dependencies
+make audit
+```
+
+### Continuous Integration
+
+#### Quick CI Pipeline
+```bash
+make ci
+```
+
+#### Full CI Pipeline
+```bash
+make ci-full
+```
+
+### Test Configuration
+
+#### Environment Variables for Testing
+```bash
+# Set test-specific environment
+export RUST_LOG=debug
+export DERIBIT_TESTNET=true
+export DERIBIT_API_KEY=test_key
+export DERIBIT_API_SECRET=test_secret
+```
+
+#### Test Data Management
+- Mock implementations for isolated testing
+- Test fixtures and sample data
+- Property-based test data generation
+- Performance test baselines
+
+## 🛠️ Development & Build System
+
+### Makefile Commands
+
+The project includes a comprehensive Makefile with 30+ targets for development, testing, and deployment:
+
+#### Development Commands
+```bash
+# Quick development cycle
+make quick          # Format, lint, and test
+
+# Full development cycle  
+make full           # Format, lint, test, benchmark, and docs
+
+# Build commands
+make build          # Build debug version
+make build-release  # Build optimized release version
+make check          # Check code without building
+```
+
+#### Testing Commands
+```bash
+# Test suites
+make test           # Run all tests
+make test-unit      # Run unit tests only
+make test-integration # Run integration tests only
+make test-watch     # Run tests in watch mode
+make bench          # Run performance benchmarks
+```
+
+#### Code Quality Commands
+```bash
+# Code formatting and linting
+make fmt            # Format code
+make fmt-check      # Check code formatting
+make clippy         # Run clippy linter
+make clippy-pedantic # Run pedantic clippy
+make audit          # Audit dependencies for vulnerabilities
+```
+
+#### Documentation Commands
+```bash
+# Documentation
+make doc            # Generate documentation
+make doc-open       # Generate and open documentation
+```
+
+#### Deployment Commands
+```bash
+# Deployment
+make install        # Install the binary
+make package        # Create distribution package
+make docker-build   # Build Docker image
+```
+
+#### Monitoring Commands
+```bash
+# Monitoring and logs
+make logs           # View log files
+make metrics        # View metrics endpoint
+make health         # Check system health
+```
+
+#### Maintenance Commands
+```bash
+# Maintenance
+make clean          # Clean build artifacts
+make clean-all      # Clean all artifacts including logs
+make update         # Update dependencies
+make upgrade        # Upgrade Rust toolchain
+```
+
+### Environment Configuration
+
+#### Logging Configuration
+```bash
+# Set logging level and format
+export LOG_LEVEL=info
+export LOG_FORMAT=pretty
+export LOG_FILE=logs/trading.log
+
+# Enable advanced features
+export LOG_JSON_FORMAT=true
+export JAEGER_ENABLED=true
+export JAEGER_ENDPOINT=http://localhost:14268
+```
+
+#### Development Setup
+```bash
+# Set up development environment
+make dev-setup      # Create .env file and directories
+make dev-reset      # Reset development environment
+```
+
+### CI/CD Integration
+
+#### Quick CI Pipeline
+```bash
+make ci             # Format check, clippy, and tests
+```
+
+#### Full CI Pipeline
+```bash
+make ci-full        # Full pipeline with benchmarks and audits
+```
+
+#### Release Pipeline
+```bash
+make release-check  # Pre-release validation
+make release        # Full release process
+```
+
+### Performance Testing
+
+#### Benchmark Suite
+```bash
+# Run all benchmarks
+make bench
+
+# Run specific benchmarks
+cargo bench --bench fix_message_bench
+
+# Performance testing
+make perf-test      # Run performance tests
+```
+
+### Security & Auditing
+
+#### Security Checks
+```bash
+make security-check # Run security audits
+make audit          # Audit dependencies
+```
+
+### Help & Information
+
+#### Get Help
+```bash
+make help           # Show all available commands
+make debug-info     # Show debug information
+```
+
+### Building
+
+#### Standard Build
+```bash
+make build          # Debug build
+make build-release  # Optimized release build
+```
+
+#### Custom Build
+```bash
+# Build with specific features
+cargo build --features "logging,metrics"
+
+# Build for specific target
+cargo build --target x86_64-unknown-linux-gnu
+```
+
+## 📦 Dependencies
+
+### Core Dependencies
+- **tokio**: Async runtime with full features
+- **tokio-rustls**: TLS implementation for secure connections
+- **rustls**: Modern TLS library
+- **serde**: Serialization framework
+- **chrono**: Date and time handling
+- **uuid**: Unique identifier generation
 - **anyhow**: Error handling
-- **clap**: Command line interface
+- **thiserror**: Custom error types
+
+### Logging & Monitoring
+- **tracing**: Structured logging framework
+- **tracing-subscriber**: Logging subscribers with JSON and filtering
+- **tracing-appender**: File logging with rotation
+- **tracing-opentelemetry**: OpenTelemetry integration
+- **opentelemetry**: Distributed tracing
+- **opentelemetry-jaeger**: Jaeger tracing backend
+- **metrics**: Metrics collection
+- **metrics-exporter-prometheus**: Prometheus metrics export
+
+### Testing & Development
+- **tokio-test**: Async testing utilities
+- **mockall**: Mock implementations
+- **proptest**: Property-based testing
+- **criterion**: Benchmarking framework
+- **tempfile**: Temporary file handling
+
+### CLI & Configuration
+- **clap**: Command-line argument parsing
+- **config**: Configuration management
+- **dotenv**: Environment variable loading
+
+### Security & Cryptography
+- **sha2**: SHA-256 hashing
+- **base64**: Base64 encoding/decoding
+- **hex**: Hexadecimal encoding
+
+## 🚀 Production Deployment
+
+### Docker Deployment
+
+#### Dockerfile
+```dockerfile
+FROM rust:1.70-slim as builder
+
+WORKDIR /app
+COPY . .
+RUN cargo build --release
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/target/release/deribit-fix-trading /usr/local/bin/
+COPY --from=builder /app/config.example.json /etc/deribit-trading/
+
+EXPOSE 9090
+CMD ["deribit-fix-trading"]
+```
+
+#### Build and Run
+```bash
+# Build Docker image
+make docker-build
+
+# Run with environment variables
+docker run -e DERIBIT_API_KEY=your_key \
+           -e DERIBIT_API_SECRET=your_secret \
+           -e DERIBIT_TESTNET=true \
+           -p 9090:9090 \
+           deribit-fix-trading:latest
+```
+
+### Kubernetes Deployment
+
+#### Deployment YAML
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deribit-trading
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: deribit-trading
+  template:
+    metadata:
+      labels:
+        app: deribit-trading
+    spec:
+      containers:
+      - name: deribit-trading
+        image: deribit-fix-trading:latest
+        ports:
+        - containerPort: 9090
+        env:
+        - name: DERIBIT_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deribit-secrets
+              key: api-key
+        - name: DERIBIT_API_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: deribit-secrets
+              key: api-secret
+        - name: DERIBIT_TESTNET
+          value: "true"
+        - name: LOG_LEVEL
+          value: "info"
+        - name: LOG_JSON_FORMAT
+          value: "true"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 9090
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 9090
+          initialDelaySeconds: 5
+          periodSeconds: 5
+```
+
+### Monitoring & Observability
+
+#### Prometheus Metrics
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: 'deribit-trading'
+    static_configs:
+      - targets: ['deribit-trading:9090']
+    metrics_path: /metrics
+    scrape_interval: 15s
+```
+
+#### Grafana Dashboard
+```json
+{
+  "dashboard": {
+    "title": "Deribit Trading Metrics",
+    "panels": [
+      {
+        "title": "Orders Per Second",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(deribit_trading_orders_total[5m])"
+          }
+        ]
+      },
+      {
+        "title": "Error Rate",
+        "type": "graph", 
+        "targets": [
+          {
+            "expr": "rate(deribit_trading_errors_total[5m])"
+          }
+        ]
+      },
+      {
+        "title": "Active Connections",
+        "type": "singlestat",
+        "targets": [
+          {
+            "expr": "deribit_trading_active_connections"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Production Configuration
+
+#### Environment Variables
+```bash
+# Production environment
+export DERIBIT_API_KEY=your_production_key
+export DERIBIT_API_SECRET=your_production_secret
+export DERIBIT_TESTNET=false
+export LOG_LEVEL=info
+export LOG_JSON_FORMAT=true
+export LOG_FILE_ENABLED=true
+export LOG_FILE_PATH=/var/log/deribit-trading/trading.log
+export JAEGER_ENABLED=true
+export JAEGER_ENDPOINT=http://jaeger:14268
+export SERVICE_NAME=deribit-trading-prod
+```
+
+#### Systemd Service
+```ini
+[Unit]
+Description=Deribit FIX Trading Client
+After=network.target
+
+[Service]
+Type=simple
+User=deribit-trading
+Group=deribit-trading
+WorkingDirectory=/opt/deribit-trading
+ExecStart=/usr/local/bin/deribit-fix-trading
+Restart=always
+RestartSec=5
+Environment=DERIBIT_API_KEY=your_key
+Environment=DERIBIT_API_SECRET=your_secret
+Environment=DERIBIT_TESTNET=false
+Environment=LOG_LEVEL=info
+Environment=LOG_JSON_FORMAT=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### Performance Optimization
+
+#### Release Build Configuration
+```toml
+# Cargo.toml
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+```
+
+#### Runtime Optimization
+```bash
+# Set optimal thread count
+export RAYON_NUM_THREADS=4
+
+# Enable CPU optimizations
+export RUSTFLAGS="-C target-cpu=native"
+```
 
 ## Security Considerations
 

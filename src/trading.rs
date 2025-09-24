@@ -12,7 +12,7 @@ pub struct OrderRequest {
     pub side: OrderSide,
     pub order_type: OrderType,
     pub quantity: f64,
-    pub price: Option<f64>, // None for market orders
+    pub price: Option<f64>,      // None for market orders
     pub stop_price: Option<f64>, // For stop orders
     pub time_in_force: TimeInForce,
     pub client_order_id: String,
@@ -68,19 +68,22 @@ impl DeribitFixClient {
         }
 
         let mut msg = self.create_new_order_single_message(&order_req);
-        
+
         info!("Placing order: {:?}", order_req);
         self.send_trading_message(msg).await?;
-        
+
         // Wait for execution report
         let execution_report = self.receive_trading_message().await?;
-        
+
         if execution_report.get_message_type() == MessageType::ExecutionReport {
             let order_response = self.parse_execution_report(&execution_report)?;
             info!("Order placed successfully: {:?}", order_response);
             Ok(order_response)
         } else {
-            Err(anyhow::anyhow!("Unexpected message type: {:?}", execution_report.get_message_type()))
+            Err(anyhow::anyhow!(
+                "Unexpected message type: {:?}",
+                execution_report.get_message_type()
+            ))
         }
     }
 
@@ -91,19 +94,22 @@ impl DeribitFixClient {
         }
 
         let mut msg = self.create_order_cancel_replace_message(&modify_req);
-        
+
         info!("Modifying order: {:?}", modify_req);
         self.send_trading_message(msg).await?;
-        
+
         // Wait for execution report
         let execution_report = self.receive_trading_message().await?;
-        
+
         if execution_report.get_message_type() == MessageType::ExecutionReport {
             let order_response = self.parse_execution_report(&execution_report)?;
             info!("Order modified successfully: {:?}", order_response);
             Ok(order_response)
         } else {
-            Err(anyhow::anyhow!("Unexpected message type: {:?}", execution_report.get_message_type()))
+            Err(anyhow::anyhow!(
+                "Unexpected message type: {:?}",
+                execution_report.get_message_type()
+            ))
         }
     }
 
@@ -114,26 +120,29 @@ impl DeribitFixClient {
         }
 
         let mut msg = self.create_order_cancel_request_message(&cancel_req);
-        
+
         info!("Canceling order: {:?}", cancel_req);
         self.send_trading_message(msg).await?;
-        
+
         // Wait for execution report
         let execution_report = self.receive_trading_message().await?;
-        
+
         if execution_report.get_message_type() == MessageType::ExecutionReport {
             let order_response = self.parse_execution_report(&execution_report)?;
             info!("Order canceled successfully: {:?}", order_response);
             Ok(order_response)
         } else {
-            Err(anyhow::anyhow!("Unexpected message type: {:?}", execution_report.get_message_type()))
+            Err(anyhow::anyhow!(
+                "Unexpected message type: {:?}",
+                execution_report.get_message_type()
+            ))
         }
     }
 
     /// Create New Order Single message
     fn create_new_order_single_message(&self, order_req: &OrderRequest) -> FixMessage {
         let mut msg = FixMessage::new();
-        
+
         // Standard FIX header
         msg.set_field("8", "FIX.4.4");
         msg.set_message_type(MessageType::NewOrderSingle);
@@ -141,7 +150,7 @@ impl DeribitFixClient {
         msg.set_target_comp_id(&self.config.target_comp_id);
         msg.set_msg_seq_num(self.get_next_sequence_number());
         msg.set_sending_time(&self.get_current_time());
-        
+
         // Order fields
         msg.set_field("11", &order_req.client_order_id); // ClOrdID
         msg.set_field("55", &order_req.symbol); // Symbol
@@ -149,31 +158,31 @@ impl DeribitFixClient {
         msg.set_field("40", order_req.order_type.to_fix_value()); // OrdType
         msg.set_field("38", &order_req.quantity.to_string()); // OrderQty
         msg.set_field("59", order_req.time_in_force.to_fix_value()); // TimeInForce
-        
+
         // Price fields
         if let Some(price) = order_req.price {
             msg.set_field("44", &price.to_string()); // Price
         }
-        
+
         if let Some(stop_price) = order_req.stop_price {
             msg.set_field("99", &stop_price.to_string()); // StopPx
         }
-        
+
         // Optional text
         if let Some(text) = &order_req.text {
             msg.set_field("58", text); // Text
         }
-        
+
         // Deribit-specific fields
         msg.set_field("100", "BTC-PERPETUAL"); // ExDestination (Deribit specific)
-        
+
         msg
     }
 
     /// Create Order Cancel Replace message
     fn create_order_cancel_replace_message(&self, modify_req: &OrderModifyRequest) -> FixMessage {
         let mut msg = FixMessage::new();
-        
+
         // Standard FIX header
         msg.set_field("8", "FIX.4.4");
         msg.set_message_type(MessageType::OrderCancelReplace);
@@ -181,35 +190,35 @@ impl DeribitFixClient {
         msg.set_target_comp_id(&self.config.target_comp_id);
         msg.set_msg_seq_num(self.get_next_sequence_number());
         msg.set_sending_time(&self.get_current_time());
-        
+
         // Order identification
         msg.set_field("11", &modify_req.client_order_id); // ClOrdID
         msg.set_field("41", &modify_req.order_id); // OrigClOrdID
-        
+
         // Modified fields
         if let Some(quantity) = modify_req.new_quantity {
             msg.set_field("38", &quantity.to_string()); // OrderQty
         }
-        
+
         if let Some(price) = modify_req.new_price {
             msg.set_field("44", &price.to_string()); // Price
         }
-        
+
         if let Some(stop_price) = modify_req.new_stop_price {
             msg.set_field("99", &stop_price.to_string()); // StopPx
         }
-        
+
         if let Some(time_in_force) = &modify_req.new_time_in_force {
             msg.set_field("59", time_in_force.to_fix_value()); // TimeInForce
         }
-        
+
         msg
     }
 
     /// Create Order Cancel Request message
     fn create_order_cancel_request_message(&self, cancel_req: &OrderCancelRequest) -> FixMessage {
         let mut msg = FixMessage::new();
-        
+
         // Standard FIX header
         msg.set_field("8", "FIX.4.4");
         msg.set_message_type(MessageType::OrderCancelRequest);
@@ -217,70 +226,81 @@ impl DeribitFixClient {
         msg.set_target_comp_id(&self.config.target_comp_id);
         msg.set_msg_seq_num(self.get_next_sequence_number());
         msg.set_sending_time(&self.get_current_time());
-        
+
         // Order identification
         msg.set_field("11", &cancel_req.client_order_id); // ClOrdID
         msg.set_field("41", &cancel_req.order_id); // OrigClOrdID
         msg.set_field("55", &cancel_req.symbol); // Symbol
         msg.set_field("54", cancel_req.side.to_fix_value()); // Side
-        
+
         msg
     }
 
     /// Parse execution report into OrderResponse
     fn parse_execution_report(&self, msg: &FixMessage) -> Result<OrderResponse> {
-        let order_id = msg.get_field("37")
+        let order_id = msg
+            .get_field("37")
             .ok_or_else(|| anyhow::anyhow!("Missing OrderID"))?
             .clone();
-        
-        let client_order_id = msg.get_field("11")
+
+        let client_order_id = msg
+            .get_field("11")
             .ok_or_else(|| anyhow::anyhow!("Missing ClOrdID"))?
             .clone();
-        
-        let symbol = msg.get_field("55")
+
+        let symbol = msg
+            .get_field("55")
             .ok_or_else(|| anyhow::anyhow!("Missing Symbol"))?
             .clone();
-        
-        let side = msg.get_field("54")
+
+        let side = msg
+            .get_field("54")
             .ok_or_else(|| anyhow::anyhow!("Missing Side"))
             .and_then(|s| OrderSide::from_fix_value(s).map_err(|e| anyhow::anyhow!("{}", e)))?;
-        
-        let order_type = msg.get_field("40")
+
+        let order_type = msg
+            .get_field("40")
             .ok_or_else(|| anyhow::anyhow!("Missing OrdType"))
             .and_then(|s| OrderType::from_fix_value(s).map_err(|e| anyhow::anyhow!("{}", e)))?;
-        
-        let quantity = msg.get_field("38")
+
+        let quantity = msg
+            .get_field("38")
             .ok_or_else(|| anyhow::anyhow!("Missing OrderQty"))
-            .and_then(|s| s.parse::<f64>().map_err(|e| anyhow::anyhow!("Invalid OrderQty: {}", e)))?;
-        
-        let filled_quantity = msg.get_field("32")
+            .and_then(|s| {
+                s.parse::<f64>()
+                    .map_err(|e| anyhow::anyhow!("Invalid OrderQty: {}", e))
+            })?;
+
+        let filled_quantity = msg
+            .get_field("32")
             .and_then(|s| s.parse::<f64>().ok())
             .unwrap_or(0.0);
-        
+
         let remaining_quantity = quantity - filled_quantity;
-        
-        let price = msg.get_field("44")
-            .and_then(|s| s.parse::<f64>().ok());
-        
-        let average_price = msg.get_field("31")
-            .and_then(|s| s.parse::<f64>().ok());
-        
-        let status = msg.get_field("39")
+
+        let price = msg.get_field("44").and_then(|s| s.parse::<f64>().ok());
+
+        let average_price = msg.get_field("31").and_then(|s| s.parse::<f64>().ok());
+
+        let status = msg
+            .get_field("39")
             .ok_or_else(|| anyhow::anyhow!("Missing OrdStatus"))
             .and_then(|s| OrderStatus::from_fix_value(s).map_err(|e| anyhow::anyhow!("{}", e)))?;
-        
-        let time_in_force = msg.get_field("59")
+
+        let time_in_force = msg
+            .get_field("59")
             .ok_or_else(|| anyhow::anyhow!("Missing TimeInForce"))
             .and_then(|s| TimeInForce::from_fix_value(s).map_err(|e| anyhow::anyhow!("{}", e)))?;
-        
-        let created_at = msg.get_field("60")
+
+        let created_at = msg
+            .get_field("60")
             .unwrap_or(&self.get_current_time())
             .clone();
-        
+
         let updated_at = self.get_current_time();
-        
+
         let text = msg.get_field("58").cloned();
-        
+
         Ok(OrderResponse {
             order_id,
             client_order_id,
@@ -304,14 +324,18 @@ impl DeribitFixClient {
     pub async fn get_order_status(&mut self, _order_id: &str) -> Result<OrderResponse> {
         // This would typically require a custom message type or using existing execution reports
         // For now, we'll return an error indicating this needs to be implemented
-        Err(anyhow::anyhow!("Order status query not implemented - use execution reports for order tracking"))
+        Err(anyhow::anyhow!(
+            "Order status query not implemented - use execution reports for order tracking"
+        ))
     }
 
     /// Get all open orders
     pub async fn get_open_orders(&mut self) -> Result<Vec<OrderResponse>> {
         // This would typically require a custom message type
         // For now, we'll return an error indicating this needs to be implemented
-        Err(anyhow::anyhow!("Open orders query not implemented - track orders via execution reports"))
+        Err(anyhow::anyhow!(
+            "Open orders query not implemented - track orders via execution reports"
+        ))
     }
 }
 
@@ -378,7 +402,13 @@ impl OrderRequest {
     }
 
     /// Create a stop loss order
-    pub fn stop_loss(symbol: &str, quantity: f64, stop_price: f64, side: OrderSide, client_order_id: &str) -> Self {
+    pub fn stop_loss(
+        symbol: &str,
+        quantity: f64,
+        stop_price: f64,
+        side: OrderSide,
+        client_order_id: &str,
+    ) -> Self {
         Self {
             symbol: symbol.to_string(),
             side,
@@ -400,7 +430,7 @@ mod tests {
     #[test]
     fn test_order_request_creation() {
         let order = OrderRequest::limit_buy("BTC-PERPETUAL", 1.0, 50000.0, "test_order_1");
-        
+
         assert_eq!(order.symbol, "BTC-PERPETUAL");
         assert_eq!(order.side, OrderSide::Buy);
         assert_eq!(order.order_type, OrderType::Limit);
@@ -412,7 +442,7 @@ mod tests {
     #[test]
     fn test_market_order_creation() {
         let order = OrderRequest::market_sell("ETH-PERPETUAL", 0.5, "market_sell_1");
-        
+
         assert_eq!(order.symbol, "ETH-PERPETUAL");
         assert_eq!(order.side, OrderSide::Sell);
         assert_eq!(order.order_type, OrderType::Market);

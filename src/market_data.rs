@@ -17,9 +17,9 @@ pub struct MarketDataRequest {
 /// Subscription type for market data
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SubscriptionType {
-    Snapshot,      // One-time snapshot
-    Subscribe,     // Continuous updates
-    Unsubscribe,   // Stop receiving updates
+    Snapshot,    // One-time snapshot
+    Subscribe,   // Continuous updates
+    Unsubscribe, // Stop receiving updates
 }
 
 impl SubscriptionType {
@@ -35,8 +35,8 @@ impl SubscriptionType {
 /// Update type for market data
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum UpdateType {
-    FullRefresh,   // Complete refresh
-    Incremental,   // Incremental updates
+    FullRefresh, // Complete refresh
+    Incremental, // Incremental updates
 }
 
 impl UpdateType {
@@ -102,9 +102,9 @@ pub struct MarketDataIncremental {
 /// Update action for incremental updates
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum UpdateAction {
-    New,     // 0
-    Change,  // 1
-    Delete,  // 2
+    New,    // 0
+    Change, // 1
+    Delete, // 2
 }
 
 impl UpdateAction {
@@ -113,7 +113,10 @@ impl UpdateAction {
             "0" => Ok(UpdateAction::New),
             "1" => Ok(UpdateAction::Change),
             "2" => Ok(UpdateAction::Delete),
-            _ => Err(FixError::InvalidFieldValue(format!("Invalid update action: {}", value))),
+            _ => Err(FixError::InvalidFieldValue(format!(
+                "Invalid update action: {}",
+                value
+            ))),
         }
     }
 
@@ -135,18 +138,21 @@ impl DeribitFixClient {
         }
 
         let mut msg = self.create_market_data_request_message(&request);
-        
+
         info!("Subscribing to market data: {:?}", request);
         self.send_market_data_message(msg).await?;
-        
+
         // Wait for subscription response
         let response = self.receive_market_data_message().await?;
-        
+
         if response.get_message_type() == MessageType::MarketDataSnapshot {
             info!("Market data subscription successful");
             Ok(())
         } else {
-            Err(anyhow::anyhow!("Unexpected response to market data request: {:?}", response.get_message_type()))
+            Err(anyhow::anyhow!(
+                "Unexpected response to market data request: {:?}",
+                response.get_message_type()
+            ))
         }
     }
 
@@ -164,10 +170,10 @@ impl DeribitFixClient {
         };
 
         let mut msg = self.create_market_data_request_message(&request);
-        
+
         info!("Unsubscribing from market data: {}", symbol);
         self.send_market_data_message(msg).await?;
-        
+
         info!("Market data unsubscription sent");
         Ok(())
     }
@@ -186,22 +192,29 @@ impl DeribitFixClient {
         };
 
         let mut msg = self.create_market_data_request_message(&request);
-        
+
         info!("Requesting market data snapshot for: {}", symbol);
         self.send_market_data_message(msg).await?;
-        
+
         // Wait for snapshot response
         let response = self.receive_market_data_message().await?;
-        
+
         if response.get_message_type() == MessageType::MarketDataSnapshot {
             self.parse_market_data_snapshot(&response)
         } else {
-            Err(anyhow::anyhow!("Unexpected response to snapshot request: {:?}", response.get_message_type()))
+            Err(anyhow::anyhow!(
+                "Unexpected response to snapshot request: {:?}",
+                response.get_message_type()
+            ))
         }
     }
 
     /// Get order book snapshot
-    pub async fn get_order_book_snapshot(&mut self, symbol: &str, depth: u32) -> Result<OrderBookSnapshot> {
+    pub async fn get_order_book_snapshot(
+        &mut self,
+        symbol: &str,
+        depth: u32,
+    ) -> Result<OrderBookSnapshot> {
         if !self.is_market_data_connected() {
             return Err(anyhow::anyhow!("Market data session not connected"));
         }
@@ -214,24 +227,30 @@ impl DeribitFixClient {
         };
 
         let mut msg = self.create_market_data_request_message(&request);
-        
-        info!("Requesting order book snapshot for: {} (depth: {})", symbol, depth);
+
+        info!(
+            "Requesting order book snapshot for: {} (depth: {})",
+            symbol, depth
+        );
         self.send_market_data_message(msg).await?;
-        
+
         // Wait for snapshot response
         let response = self.receive_market_data_message().await?;
-        
+
         if response.get_message_type() == MessageType::MarketDataSnapshot {
             self.parse_order_book_snapshot(&response)
         } else {
-            Err(anyhow::anyhow!("Unexpected response to order book request: {:?}", response.get_message_type()))
+            Err(anyhow::anyhow!(
+                "Unexpected response to order book request: {:?}",
+                response.get_message_type()
+            ))
         }
     }
 
     /// Create Market Data Request message
     fn create_market_data_request_message(&self, request: &MarketDataRequest) -> FixMessage {
         let mut msg = FixMessage::new();
-        
+
         // Standard FIX header
         msg.set_field("8", "FIX.4.4");
         msg.set_message_type(MessageType::MarketDataRequest);
@@ -239,36 +258,38 @@ impl DeribitFixClient {
         msg.set_target_comp_id(&self.config.target_comp_id);
         msg.set_msg_seq_num(self.get_next_sequence_number());
         msg.set_sending_time(&self.get_current_time());
-        
+
         // Market data request fields
         msg.set_field("262", &uuid::Uuid::new_v4().to_string()); // MDReqID
         msg.set_field("263", request.subscription_type.to_fix_value()); // SubscriptionRequestType
         msg.set_field("264", request.update_type.to_fix_value()); // MarketDepth
-        
+
         // Market depth
         if let Some(depth) = request.market_depth {
             msg.set_field("264", &depth.to_string()); // MarketDepth
         }
-        
+
         // Symbol
         msg.set_field("55", &request.symbol); // Symbol
-        
+
         // Deribit-specific fields
         msg.set_field("100", "DERIBIT"); // ExDestination
-        
+
         msg
     }
 
     /// Parse market data snapshot message
     fn parse_market_data_snapshot(&self, msg: &FixMessage) -> Result<MarketDataSnapshot> {
-        let symbol = msg.get_field("55")
+        let symbol = msg
+            .get_field("55")
             .ok_or_else(|| anyhow::anyhow!("Missing Symbol"))?
             .clone();
-        
-        let timestamp = msg.get_field("52")
+
+        let timestamp = msg
+            .get_field("52")
             .unwrap_or(&self.get_current_time())
             .clone();
-        
+
         // Parse bid/ask data from MDEntryType and MDEntryPx fields
         let mut bid_price = None;
         let mut ask_price = None;
@@ -276,39 +297,42 @@ impl DeribitFixClient {
         let mut ask_quantity = None;
         let mut last_price = None;
         let mut last_quantity = None;
-        
+
         // This is a simplified parser - in practice, you'd need to handle
         // repeating groups properly for multiple market data entries
         if let Some(entry_type) = msg.get_field("269") {
             match entry_type.as_str() {
-                "0" => { // Bid
+                "0" => {
+                    // Bid
                     if let Some(price) = msg.get_field("270").and_then(|s| s.parse::<f64>().ok()) {
                         bid_price = Some(price);
                     }
                     if let Some(qty) = msg.get_field("271").and_then(|s| s.parse::<f64>().ok()) {
                         bid_quantity = Some(qty);
                     }
-                },
-                "1" => { // Offer/Ask
+                }
+                "1" => {
+                    // Offer/Ask
                     if let Some(price) = msg.get_field("270").and_then(|s| s.parse::<f64>().ok()) {
                         ask_price = Some(price);
                     }
                     if let Some(qty) = msg.get_field("271").and_then(|s| s.parse::<f64>().ok()) {
                         ask_quantity = Some(qty);
                     }
-                },
-                "2" => { // Trade
+                }
+                "2" => {
+                    // Trade
                     if let Some(price) = msg.get_field("270").and_then(|s| s.parse::<f64>().ok()) {
                         last_price = Some(price);
                     }
                     if let Some(qty) = msg.get_field("271").and_then(|s| s.parse::<f64>().ok()) {
                         last_quantity = Some(qty);
                     }
-                },
+                }
                 _ => {}
             }
         }
-        
+
         Ok(MarketDataSnapshot {
             symbol,
             bid_price,
@@ -323,31 +347,35 @@ impl DeribitFixClient {
 
     /// Parse order book snapshot message
     fn parse_order_book_snapshot(&self, msg: &FixMessage) -> Result<OrderBookSnapshot> {
-        let symbol = msg.get_field("55")
+        let symbol = msg
+            .get_field("55")
             .ok_or_else(|| anyhow::anyhow!("Missing Symbol"))?
             .clone();
-        
-        let timestamp = msg.get_field("52")
+
+        let timestamp = msg
+            .get_field("52")
             .unwrap_or(&self.get_current_time())
             .clone();
-        
-        let sequence_number = msg.get_field("34")
+
+        let sequence_number = msg
+            .get_field("34")
             .and_then(|s| s.parse::<u32>().ok())
             .unwrap_or(0);
-        
+
         // Parse bids and asks from repeating groups
         // This is a simplified implementation - in practice, you'd need to
         // properly handle repeating groups in FIX messages
         let mut bids = Vec::new();
         let mut asks = Vec::new();
-        
+
         // For now, we'll extract single bid/ask if available
         if let Some(entry_type) = msg.get_field("269") {
             match entry_type.as_str() {
-                "0" => { // Bid
+                "0" => {
+                    // Bid
                     if let (Some(price), Some(qty)) = (
                         msg.get_field("270").and_then(|s| s.parse::<f64>().ok()),
-                        msg.get_field("271").and_then(|s| s.parse::<f64>().ok())
+                        msg.get_field("271").and_then(|s| s.parse::<f64>().ok()),
                     ) {
                         bids.push(MarketDataEntry {
                             price,
@@ -355,11 +383,12 @@ impl DeribitFixClient {
                             level: 1,
                         });
                     }
-                },
-                "1" => { // Offer/Ask
+                }
+                "1" => {
+                    // Offer/Ask
                     if let (Some(price), Some(qty)) = (
                         msg.get_field("270").and_then(|s| s.parse::<f64>().ok()),
-                        msg.get_field("271").and_then(|s| s.parse::<f64>().ok())
+                        msg.get_field("271").and_then(|s| s.parse::<f64>().ok()),
                     ) {
                         asks.push(MarketDataEntry {
                             price,
@@ -367,11 +396,11 @@ impl DeribitFixClient {
                             level: 1,
                         });
                     }
-                },
+                }
                 _ => {}
             }
         }
-        
+
         Ok(OrderBookSnapshot {
             symbol,
             bids,
@@ -383,24 +412,27 @@ impl DeribitFixClient {
 
     /// Parse market data incremental refresh message
     fn parse_market_data_incremental(&self, msg: &FixMessage) -> Result<MarketDataIncremental> {
-        let symbol = msg.get_field("55")
+        let symbol = msg
+            .get_field("55")
             .ok_or_else(|| anyhow::anyhow!("Missing Symbol"))?
             .clone();
-        
-        let timestamp = msg.get_field("52")
+
+        let timestamp = msg
+            .get_field("52")
             .unwrap_or(&self.get_current_time())
             .clone();
-        
-        let update_action = msg.get_field("279")
+
+        let update_action = msg
+            .get_field("279")
             .ok_or_else(|| anyhow::anyhow!("Missing MDUpdateAction"))
             .and_then(|s| UpdateAction::from_fix_value(s).map_err(|e| anyhow::anyhow!("{}", e)))?;
-        
+
         let mut entries = Vec::new();
-        
+
         // Parse market data entry
         if let (Some(price), Some(qty)) = (
             msg.get_field("270").and_then(|s| s.parse::<f64>().ok()),
-            msg.get_field("271").and_then(|s| s.parse::<f64>().ok())
+            msg.get_field("271").and_then(|s| s.parse::<f64>().ok()),
         ) {
             entries.push(MarketDataEntry {
                 price,
@@ -408,7 +440,7 @@ impl DeribitFixClient {
                 level: 1,
             });
         }
-        
+
         Ok(MarketDataIncremental {
             symbol,
             entries,
@@ -431,7 +463,7 @@ impl DeribitFixClient {
                 match msg.get_message_type() {
                     MessageType::MarketDataSnapshot => {
                         self.parse_market_data_snapshot(&msg).map(Some)
-                    },
+                    }
                     MessageType::MarketDataIncrementalRefresh => {
                         // Convert incremental to snapshot for simplicity
                         let incremental = self.parse_market_data_incremental(&msg)?;
@@ -445,17 +477,20 @@ impl DeribitFixClient {
                             last_quantity: None,
                             timestamp: incremental.timestamp,
                         }))
-                    },
+                    }
                     MessageType::Heartbeat => {
                         debug!("Received heartbeat from market data session");
                         Ok(None)
-                    },
+                    }
                     _ => {
-                        warn!("Unexpected message type in market data: {:?}", msg.get_message_type());
+                        warn!(
+                            "Unexpected message type in market data: {:?}",
+                            msg.get_message_type()
+                        );
                         Ok(None)
                     }
                 }
-            },
+            }
             Err(e) => {
                 warn!("Error receiving market data message: {}", e);
                 Ok(None)
@@ -504,7 +539,7 @@ mod tests {
     #[test]
     fn test_market_data_request_creation() {
         let request = MarketDataRequest::snapshot("BTC-PERPETUAL");
-        
+
         assert_eq!(request.symbol, "BTC-PERPETUAL");
         assert_eq!(request.subscription_type, SubscriptionType::Snapshot);
         assert_eq!(request.market_depth, Some(1));
@@ -514,7 +549,7 @@ mod tests {
     #[test]
     fn test_subscription_request_creation() {
         let request = MarketDataRequest::subscribe("ETH-PERPETUAL", 5);
-        
+
         assert_eq!(request.symbol, "ETH-PERPETUAL");
         assert_eq!(request.subscription_type, SubscriptionType::Subscribe);
         assert_eq!(request.market_depth, Some(5));
@@ -523,9 +558,18 @@ mod tests {
 
     #[test]
     fn test_update_action_parsing() {
-        assert_eq!(UpdateAction::from_fix_value("0").unwrap(), UpdateAction::New);
-        assert_eq!(UpdateAction::from_fix_value("1").unwrap(), UpdateAction::Change);
-        assert_eq!(UpdateAction::from_fix_value("2").unwrap(), UpdateAction::Delete);
+        assert_eq!(
+            UpdateAction::from_fix_value("0").unwrap(),
+            UpdateAction::New
+        );
+        assert_eq!(
+            UpdateAction::from_fix_value("1").unwrap(),
+            UpdateAction::Change
+        );
+        assert_eq!(
+            UpdateAction::from_fix_value("2").unwrap(),
+            UpdateAction::Delete
+        );
         assert!(UpdateAction::from_fix_value("3").is_err());
     }
 }
