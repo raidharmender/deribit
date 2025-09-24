@@ -1,0 +1,11 @@
+{
+  "api_key": "your_api_key_here",
+  "api_secret": "your_api_secret_here",
+  "testnet": true,
+  "trading_host": "fix-test.deribit.com",
+  "trading_port": 9880,
+  "market_data_host": "fix-test.deribit.com",
+  "market_data_port": 9881,
+  "sender_comp_id": "CLIENT",
+  "target_comp_id": "DERIBIT"
+}
