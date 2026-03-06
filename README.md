@@ -2,7 +2,7 @@
 
 A comprehensive, production-ready Rust library for connecting to Deribit's FIX 4.4 interface for cryptocurrency trading and market data. Features advanced logging, monitoring, comprehensive testing, and enterprise-grade reliability.
 
-## 🚀 Features
+## Features
 
 - **FIX 4.4 Protocol Support**: Full implementation of FIX 4.4 message parsing and serialization
 - **Deribit Integration**: Specialized client for Deribit's FIX endpoints
@@ -15,7 +15,7 @@ A comprehensive, production-ready Rust library for connecting to Deribit's FIX 4
 - **Production Ready**: Performance optimizations, monitoring, and observability
 - **Developer Experience**: Makefile, CLI tools, examples, and extensive documentation
 
-## 📊 Production Features
+##  Production Features
 
 ### Advanced Logging & Monitoring
 - **Structured Logging**: JSON and pretty-print formats with configurable levels
@@ -304,7 +304,7 @@ match client.place_order(order_req).await {
 }
 ```
 
-## 🔍 Advanced Logging & Monitoring
+## Advanced Logging & Monitoring
 
 ### Structured Logging
 
@@ -438,7 +438,7 @@ async fn place_order(&mut self, order_id: &str) -> Result<OrderResponse> {
 }
 ```
 
-## 🧪 Testing & Quality Assurance
+##  Testing & Quality Assurance
 
 ### Comprehensive Test Suite
 
@@ -556,7 +556,7 @@ export DERIBIT_API_SECRET=test_secret
 - Property-based test data generation
 - Performance test baselines
 
-## 🛠️ Development & Build System
+## Development & Build System
 
 ### Makefile Commands
 
@@ -715,7 +715,7 @@ cargo build --features "logging,metrics"
 cargo build --target x86_64-unknown-linux-gnu
 ```
 
-## 📦 Dependencies
+##  Dependencies
 
 ### Core Dependencies
 - **tokio**: Async runtime with full features
@@ -754,7 +754,7 @@ cargo build --target x86_64-unknown-linux-gnu
 - **base64**: Base64 encoding/decoding
 - **hex**: Hexadecimal encoding
 
-## 🚀 Production Deployment
+## Production Deployment
 
 ### Docker Deployment
 
@@ -986,18 +986,8 @@ export RUSTFLAGS="-C target-cpu=native"
 4. Run Examples: Try the CLI tool and simple example
 
 
-## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
 
-## Support
-
-For issues and questions:
-
-1. Check the [Deribit FIX API documentation](https://docs.deribit.com/#fix-api)
-2. Review the examples in the `examples/` directory
-3. Open an issue on GitHub
-
-## Disclaimer
+## Disclaimer !!!!
 
 This software is for educational and development purposes. Use at your own risk. Always test thoroughly on testnet before using on mainnet. The authors are not responsible for any financial losses.
